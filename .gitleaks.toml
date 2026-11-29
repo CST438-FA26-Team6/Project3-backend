@@ -1,0 +1,11 @@
+title = "Project3 Backend Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Known development-only JWT fixture from initial setup"
+commits = [
+    "779d0de341f66e291f0d3896ceacdc840c2d6633",
+    "023e915210c9a6f9bf3945661ee92f29d9314457"
+]

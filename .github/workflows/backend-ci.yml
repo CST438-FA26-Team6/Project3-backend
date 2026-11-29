@@ -57,6 +57,7 @@ jobs:
             ghcr.io/gitleaks/gitleaks:latest \
             detect \
             --source="/repo" \
+            --config="/repo/.gitleaks.toml" \
             --verbose
 
   docker:
