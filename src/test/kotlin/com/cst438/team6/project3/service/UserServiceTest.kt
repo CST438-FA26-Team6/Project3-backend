@@ -3,6 +3,7 @@ package com.cst438.team6.project3.service
 import com.cst438.team6.project3.library.LibraryEntryRepository
 import com.cst438.team6.project3.user.IdentityRepository
 import com.cst438.team6.project3.user.UpdateUserProfileRequest
+import com.cst438.team6.project3.user.UpdateUserRoleRequest
 import com.cst438.team6.project3.user.User
 import com.cst438.team6.project3.user.UserRepository
 import com.cst438.team6.project3.user.UserRole
@@ -225,14 +226,110 @@ class UserServiceTest {
             exception.statusCode
         )
 
-        verify(
-            libraryEntryRepository,
-            never()
-        ).deleteByUser_Id(userId)
+        verify(libraryEntryRepository, never()).deleteByUser_Id(userId)
+        verify(identityRepository, never()).deleteByUser_Id(userId)
+    }
+
+    @Test
+    fun `get all users returns users for admin management`() {
+        val userId = UUID.randomUUID()
+        val adminId = UUID.randomUUID()
+
+        val users = listOf(
+            User(
+                username = "user",
+                email = "user@example.com",
+                role = UserRole.USER,
+                id = userId
+            ),
+            User(
+                username = "admin",
+                email = "admin@example.com",
+                role = UserRole.ADMIN,
+                id = adminId
+            )
+        )
+
+        `when`(userRepository.findAll()).thenReturn(users)
+        val result = userService.getAllUsers()
+        assertEquals(2, result.size)
+        assertEquals(userId, result[0].id)
+        assertEquals(UserRole.USER, result[0].role)
+        assertEquals(adminId, result[1].id)
+        assertEquals(UserRole.ADMIN, result[1].role)
+        verify(userRepository).findAll()
+    }
+
+    @Test
+    fun `update user role grants admin role`() {
+        val userId = UUID.randomUUID()
+
+        val user = User(
+            username = "user",
+            email = "user@example.com",
+            role = UserRole.USER,
+            id = userId
+        )
+
+        `when`(
+            userRepository.findById(userId)
+        ).thenReturn(Optional.of(user))
+
+        `when`(
+            userRepository.save(
+                any(User::class.java)
+            )
+        ).thenAnswer { invocation ->
+            invocation.getArgument<User>(0)
+        }
+
+        val result =
+            userService.updateUserRole(
+                userId,
+                UpdateUserRoleRequest(
+                    role = UserRole.ADMIN
+                )
+            )
+
+        assertEquals(
+            UserRole.ADMIN,
+            result.role
+        )
+        assertEquals(
+            UserRole.ADMIN,
+            user.role
+        )
 
         verify(
-            identityRepository,
-            never()
-        ).deleteByUser_Id(userId)
+            userRepository
+        ).save(user)
+    }
+
+    @Test
+    fun `update user role revokes admin role`() {
+        val userId = UUID.randomUUID()
+
+        val user = User(
+            username = "admin-user",
+            email = "admin-user@example.com",
+            role = UserRole.ADMIN,
+            id = userId
+        )
+
+        `when`(
+            userRepository.findById(userId)
+        ).thenReturn(Optional.of(user))
+
+        `when`(
+            userRepository.save(
+                any(User::class.java)
+            )
+        ).thenAnswer { invocation ->
+            invocation.getArgument<User>(0)
+        }
+        val result = userService.updateUserRole(userId, UpdateUserRoleRequest(role = UserRole.USER))
+        assertEquals(UserRole.USER, result.role)
+        assertEquals(UserRole.USER, user.role)
+        verify(userRepository).save(user)
     }
 }
