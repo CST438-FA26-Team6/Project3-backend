@@ -10,6 +10,11 @@ data class CodeExchangeRequest(
     val redirectUri: String
 )
 
+data class PasswordLoginRequest(
+    val username: String,
+    val password: String
+)
+
 data class AuthResponse(
     val token: String,
     val user: UserResponse
