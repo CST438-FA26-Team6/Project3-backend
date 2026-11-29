@@ -36,9 +36,29 @@ jobs:
         run: ./gradlew clean check
         env:
           APP_JWT_ISSUER: http://localhost:8080
-          APP_JWT_SECRET_BASE64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+          APP_JWT_SECRET_BASE64: ${{ secrets.APP_JWT_SECRET_BASE64 }}
           APP_JWT_TTL: PT1H
           APP_CORS_ORIGINS: http://localhost:8081
+
+  gitleaks:
+    name: Gitleaks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Scan repository for secrets
+        run: |
+          docker run --rm \
+            -v "$PWD:/repo" \
+            ghcr.io/gitleaks/gitleaks:latest \
+            detect \
+            --source="/repo" \
+            --config="/repo/.gitleaks.toml" \
+            --verbose
 
   docker:
     name: Docker image build
