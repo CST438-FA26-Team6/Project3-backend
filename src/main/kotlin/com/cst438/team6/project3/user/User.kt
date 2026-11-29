@@ -19,6 +19,9 @@ class User (
     @Column(nullable = false, unique = true)
     var email: String,
 
+    @Column(name = "password_hash")
+    var passwordHash: String? = null,
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     var role: UserRole= UserRole.USER,

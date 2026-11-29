@@ -15,6 +15,28 @@ tags:
   - name: Users
   - name: Health
 paths:
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Sign in with a username and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordLoginRequest'
+      responses:
+        '200':
+          description: Authentication succeeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /auth/github:
     post:
       tags: [Authentication]
@@ -294,6 +316,17 @@ components:
         redirectUri:
           type: string
           format: uri
+    PasswordLoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: demo
+        password:
+          type: string
+          format: password
+          example: demo-password
     GoogleAuthRequest:
       type: object
       description: Supply idToken for Android, or code, codeVerifier, and redirectUri for web.

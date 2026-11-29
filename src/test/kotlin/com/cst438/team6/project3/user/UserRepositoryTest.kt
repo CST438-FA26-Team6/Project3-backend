@@ -58,6 +58,26 @@ class UserRepositoryTest(
     }
 
     @Test
+    fun `password user can be found by username`() {
+        userRepository.save(
+            User(
+                username = "demo",
+                email = "demo@example.com",
+                passwordHash = "hashed-password"
+            )
+        )
+
+        val savedUser = userRepository
+            .findFirstByUsernameIgnoreCaseAndPasswordHashIsNotNull(
+                "DEMO"
+            )
+
+        assertNotNull(savedUser)
+        assertEquals("demo@example.com", savedUser.email)
+        assertEquals("hashed-password", savedUser.passwordHash)
+    }
+
+    @Test
     fun `identity can be saved and found by provider`() {
         val user = userRepository.save(
             User(

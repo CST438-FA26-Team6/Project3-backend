@@ -6,4 +6,8 @@ import java.util.UUID
 interface UserRepository : JpaRepository<User, UUID> {
 
     fun findByEmailIgnoreCase(email: String): User?
+
+    fun findFirstByUsernameIgnoreCaseAndPasswordHashIsNotNull(
+        username: String
+    ): User?
 }
