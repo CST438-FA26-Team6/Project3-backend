@@ -52,6 +52,14 @@ four provider values are blank.
 Do not put production passwords, OAuth secrets, or other real credentials in
 the repository.
 
+The seeded demo credentials are intentionally public and belong to a normal
+`USER` account:
+
+```text
+Username: demo
+Password: demo-password
+```
+
 ## 4. Start the local stack
 
 ```bash
@@ -95,6 +103,17 @@ docker compose exec db sh -c \
 
 The output should contain the sample anime and manga from `scripts/seed.sql`.
 The script skips records that already exist.
+
+Verify the seeded demo login:
+
+```bash
+curl -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"demo","password":"demo-password"}'
+```
+
+The response should contain an application JWT and a user whose role is
+`USER`.
 
 ## 6. Run the test suite
 

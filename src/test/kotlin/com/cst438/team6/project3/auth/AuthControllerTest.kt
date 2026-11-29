@@ -64,6 +64,23 @@ class AuthControllerTest(
     }
 
     @Test
+    fun `password auth endpoint is publicly accessible`() {
+        mockMvc.perform(
+            post("/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "username": "",
+                      "password": ""
+                    }
+                    """.trimIndent()
+                )
+        )
+            .andExpect(status().isBadRequest)
+    }
+
+    @Test
     fun `github auth rejects incomplete request`() {
         mockMvc.perform(
             post("/auth/github")

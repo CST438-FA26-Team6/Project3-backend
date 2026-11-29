@@ -1,3 +1,16 @@
+INSERT INTO users (id, username, email, password_hash, role)
+VALUES (
+    '00000000-0000-0000-0000-000000000001',
+    'demo',
+    'demo@example.com',
+    '$2y$10$7X2uIKaiklHc4LOGLtjWFeRNLYR9kZgJR27Evs6QzZuHKDb/k6/ZG',
+    'USER'
+)
+ON CONFLICT (email) DO UPDATE SET
+    username = EXCLUDED.username,
+    password_hash = EXCLUDED.password_hash,
+    role = EXCLUDED.role;
+
 INSERT INTO titles (title, media_type, total_episodes_chapters)
 SELECT seed.title, seed.media_type, seed.total
 FROM (

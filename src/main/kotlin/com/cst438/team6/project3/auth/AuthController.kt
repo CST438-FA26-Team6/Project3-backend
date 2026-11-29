@@ -5,6 +5,8 @@ import com.cst438.team6.project3.service.AppTokenService
 import com.cst438.team6.project3.service.GitHubIdentityClient
 import com.cst438.team6.project3.service.GoogleCodeClient
 import com.cst438.team6.project3.service.GoogleIdentityVerifier
+import com.cst438.team6.project3.service.PasswordAuthService
+import com.cst438.team6.project3.user.User
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -19,8 +21,21 @@ class AuthController(
     private val googleCodeClient: GoogleCodeClient,
     private val googleIdentityVerifier: GoogleIdentityVerifier,
     private val accountService: AccountService,
-    private val appTokenService: AppTokenService
+    private val appTokenService: AppTokenService,
+    private val passwordAuthService: PasswordAuthService
 ) {
+
+    @PostMapping("/login")
+    fun login(
+        @RequestBody request: PasswordLoginRequest
+    ): AuthResponse {
+        val user = passwordAuthService.authenticate(
+            username = request.username,
+            password = request.password
+        )
+
+        return finishAuthentication(user)
+    }
 
     @PostMapping("/github")
     fun github(
@@ -77,6 +92,13 @@ class AuthController(
         identity: ProviderIdentity
     ): AuthResponse {
         val user = accountService.findOrCreate(identity)
+
+        return finishAuthentication(user)
+    }
+
+    private fun finishAuthentication(
+        user: User
+    ): AuthResponse {
         val token = appTokenService.issueFor(user)
 
         return AuthResponse(

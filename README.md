@@ -83,6 +83,16 @@ running the automated tests. Leave those values blank unless the team gives
 you test credentials privately. Never commit a populated `.env` file or real
 credentials.
 
+Visitors can use the seeded demo account without configuring OAuth. Its
+credentials are intentionally public and only have the normal `USER` role:
+
+```text
+Username: demo
+Password: demo-password
+```
+
+Run the seed script below before using this account.
+
 ## Start the API and PostgreSQL
 
 Make sure Docker Desktop is running, then run:
@@ -130,6 +140,17 @@ The seed script is safe to run more than once. Confirm the rows with:
 docker compose exec db sh -c \
   'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, title, media_type, total_episodes_chapters FROM titles ORDER BY title;"'
 ```
+
+Verify the demo login:
+
+```bash
+curl -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"demo","password":"demo-password"}'
+```
+
+The response should contain an application JWT and the demo user with the
+`USER` role.
 
 ## Run the tests
 

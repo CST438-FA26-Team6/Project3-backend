@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
+import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -46,6 +47,9 @@ class AuthApiIntegrationTest {
 
     @Autowired
     private lateinit var appTokenService: AppTokenService
+
+    @Autowired
+    private lateinit var passwordEncoder: PasswordEncoder
 
     @MockitoBean
     private lateinit var gitHubIdentityClient: GitHubIdentityClient
@@ -120,6 +124,67 @@ class AuthApiIntegrationTest {
             savedUser.id,
             savedIdentity.user.id
         )
+    }
+
+    @Test
+    fun `password authentication returns application JWT`() {
+        userRepository.save(
+            User(
+                username = "demo",
+                email = "demo@example.com",
+                passwordHash = passwordEncoder.encode(
+                    "demo-password"
+                )
+            )
+        )
+
+        given()
+            .contentType(ContentType.JSON)
+            .body(
+                """
+                {
+                  "username": "demo",
+                  "password": "demo-password"
+                }
+                """.trimIndent()
+            )
+            .`when`()
+            .post("/auth/login")
+            .then()
+            .statusCode(200)
+            .body("token", notNullValue())
+            .body("user.username", equalTo("demo"))
+            .body("user.email", equalTo("demo@example.com"))
+            .body("user.role", equalTo("USER"))
+    }
+
+    @Test
+    fun `password authentication rejects incorrect password`() {
+        userRepository.save(
+            User(
+                username = "demo",
+                email = "demo@example.com",
+                passwordHash = passwordEncoder.encode(
+                    "demo-password"
+                )
+            )
+        )
+
+        given()
+            .contentType(ContentType.JSON)
+            .body(
+                """
+                {
+                  "username": "demo",
+                  "password": "wrong-password"
+                }
+                """.trimIndent()
+            )
+            .`when`()
+            .post("/auth/login")
+            .then()
+            .statusCode(401)
+            .body("detail", equalTo("Invalid username or password."))
     }
 
     @Test
