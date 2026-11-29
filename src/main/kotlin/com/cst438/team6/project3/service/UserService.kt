@@ -1,8 +1,10 @@
 package com.cst438.team6.project3.service
 
 import com.cst438.team6.project3.library.LibraryEntryRepository
+import com.cst438.team6.project3.user.AdminUserResponse
 import com.cst438.team6.project3.user.IdentityRepository
 import com.cst438.team6.project3.user.UpdateUserProfileRequest
+import com.cst438.team6.project3.user.UpdateUserRoleRequest
 import com.cst438.team6.project3.user.UserProfileResponse
 import com.cst438.team6.project3.user.UserRepository
 import org.springframework.http.HttpStatus
@@ -73,5 +75,28 @@ class UserService(
         libraryEntryRepository.deleteByUser_Id(userId)
         identityRepository.deleteByUser_Id(userId)
         userRepository.delete(user)
+    }
+
+    @Transactional(readOnly = true)
+    fun getAllUsers(): List<AdminUserResponse> {
+        return userRepository.findAll()
+            .map(AdminUserResponse::from)
+    }
+
+    @Transactional
+    fun updateUserRole(
+        userId: UUID,
+        request: UpdateUserRoleRequest
+    ): AdminUserResponse {
+        val user = userRepository.findById(userId)
+            .orElseThrow {
+                ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "User not found."
+                )
+            }
+        user.role = request.role
+        val savedUser = userRepository.save(user)
+        return AdminUserResponse.from(savedUser)
     }
 }
