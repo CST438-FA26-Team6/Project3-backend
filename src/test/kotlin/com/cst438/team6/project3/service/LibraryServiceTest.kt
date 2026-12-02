@@ -1,9 +1,11 @@
+
 package com.cst438.team6.project3.service
 
 import com.cst438.team6.project3.library.CreateLibraryEntryRequest
 import com.cst438.team6.project3.library.LibraryEntry
 import com.cst438.team6.project3.library.LibraryEntryRepository
 import com.cst438.team6.project3.library.LibraryStatus
+import com.cst438.team6.project3.library.UpdateLibraryEntryRequest
 import com.cst438.team6.project3.title.MediaType
 import com.cst438.team6.project3.title.Title
 import com.cst438.team6.project3.title.TitleRepository
@@ -28,6 +30,7 @@ class LibraryServiceTest {
         mock(LibraryEntryRepository::class.java)
     private val userRepository = mock(UserRepository::class.java)
     private val titleRepository = mock(TitleRepository::class.java)
+
     private val libraryService = LibraryService(
         libraryEntryRepository,
         userRepository,
@@ -35,17 +38,51 @@ class LibraryServiceTest {
     )
 
     private val userId = UUID.randomUUID()
+
     private val user = User(
         username = "emiliano",
         email = "emiliano@example.com",
         id = userId
     )
+
     private val anime = Title(
         title = "Cowboy Bebop",
         mediaType = MediaType.ANIME,
         id = 7,
         total = 26
     )
+
+    // Create an existing library entry for update tests.
+    private fun existingEntry(): LibraryEntry {
+        return LibraryEntry(
+            user = user,
+            title = anime,
+            status = LibraryStatus.WATCHING,
+            progress = 3,
+            rating = null,
+            id = 12
+        )
+    }
+
+    // Make the mock repository return an entry owned by this user.
+    private fun mockOwnedEntry(entry: LibraryEntry) {
+        `when`(
+            libraryEntryRepository.findByIdAndUser_Id(
+                entry.id,
+                userId
+            )
+        ).thenReturn(entry)
+
+        `when`(
+            libraryEntryRepository.save(
+                any(LibraryEntry::class.java)
+            )
+        ).thenAnswer { invocation ->
+            invocation.getArgument<LibraryEntry>(0)
+        }
+    }
+
+    // Existing create tests.
 
     @Test
     fun `create saves an owned entry with progress zero`() {
@@ -59,10 +96,16 @@ class LibraryServiceTest {
                 anime.id
             )
         ).thenReturn(false)
-        `when`(libraryEntryRepository.save(any(LibraryEntry::class.java)))
-            .thenAnswer { invocation ->
-                invocation.getArgument<LibraryEntry>(0).apply { id = 12 }
+
+        `when`(
+            libraryEntryRepository.save(
+                any(LibraryEntry::class.java)
+            )
+        ).thenAnswer { invocation ->
+            invocation.getArgument<LibraryEntry>(0).apply {
+                id = 12
             }
+        }
 
         val result = libraryService.create(
             userId,
@@ -90,11 +133,17 @@ class LibraryServiceTest {
         val exception = assertThrows<ResponseStatusException> {
             libraryService.create(
                 userId,
-                CreateLibraryEntryRequest(7, LibraryStatus.WATCHING)
+                CreateLibraryEntryRequest(
+                    7,
+                    LibraryStatus.WATCHING
+                )
             )
         }
 
-        assertEquals(HttpStatus.UNAUTHORIZED, exception.statusCode)
+        assertEquals(
+            HttpStatus.UNAUTHORIZED,
+            exception.statusCode
+        )
         verify(titleRepository, never()).findById(7)
     }
 
@@ -108,11 +157,17 @@ class LibraryServiceTest {
         val exception = assertThrows<ResponseStatusException> {
             libraryService.create(
                 userId,
-                CreateLibraryEntryRequest(99, LibraryStatus.WATCHING)
+                CreateLibraryEntryRequest(
+                    99,
+                    LibraryStatus.WATCHING
+                )
             )
         }
 
-        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
+        assertEquals(
+            HttpStatus.NOT_FOUND,
+            exception.statusCode
+        )
     }
 
     @Test
@@ -125,11 +180,17 @@ class LibraryServiceTest {
         val exception = assertThrows<ResponseStatusException> {
             libraryService.create(
                 userId,
-                CreateLibraryEntryRequest(anime.id, LibraryStatus.READING)
+                CreateLibraryEntryRequest(
+                    anime.id,
+                    LibraryStatus.READING
+                )
             )
         }
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals(
+            HttpStatus.BAD_REQUEST,
+            exception.statusCode
+        )
         verify(libraryEntryRepository, never())
             .save(any(LibraryEntry::class.java))
     }
@@ -150,11 +211,198 @@ class LibraryServiceTest {
         val exception = assertThrows<ResponseStatusException> {
             libraryService.create(
                 userId,
-                CreateLibraryEntryRequest(anime.id, LibraryStatus.WATCHING)
+                CreateLibraryEntryRequest(
+                    anime.id,
+                    LibraryStatus.WATCHING
+                )
             )
         }
 
-        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
+        assertEquals(
+            HttpStatus.CONFLICT,
+            exception.statusCode
+        )
+        verify(libraryEntryRepository, never())
+            .save(any(LibraryEntry::class.java))
+    }
+
+    // New update tests for Issue #17.
+
+    @Test
+    fun `update saves status progress and rating`() {
+        val entry = existingEntry()
+        mockOwnedEntry(entry)
+
+        val result = libraryService.update(
+            userId,
+            entry.id,
+            UpdateLibraryEntryRequest(
+                status = LibraryStatus.COMPLETED,
+                progress = 26,
+                rating = 9
+            )
+        )
+
+        assertEquals(LibraryStatus.COMPLETED, result.status)
+        assertEquals(26, result.progress)
+        assertEquals(9, result.rating)
+        assertEquals(entry.id, result.id)
+
+        verify(libraryEntryRepository).save(entry)
+    }
+
+    @Test
+    fun `update accepts a null rating`() {
+        val entry = existingEntry()
+        entry.rating = 8
+        mockOwnedEntry(entry)
+
+        val result = libraryService.update(
+            userId,
+            entry.id,
+            UpdateLibraryEntryRequest(
+                status = LibraryStatus.WATCHING,
+                progress = 10,
+                rating = null
+            )
+        )
+
+        assertEquals(10, result.progress)
+        assertNull(result.rating)
+    }
+
+    @Test
+    fun `update rejects negative progress`() {
+        val entry = existingEntry()
+        mockOwnedEntry(entry)
+
+        val exception = assertThrows<ResponseStatusException> {
+            libraryService.update(
+                userId,
+                entry.id,
+                UpdateLibraryEntryRequest(
+                    LibraryStatus.WATCHING,
+                    -1,
+                    5
+                )
+            )
+        }
+
+        assertEquals(
+            HttpStatus.BAD_REQUEST,
+            exception.statusCode
+        )
+        assertEquals(3, entry.progress)
+        verify(libraryEntryRepository, never())
+            .save(any(LibraryEntry::class.java))
+    }
+
+    @Test
+    fun `update rejects progress above total`() {
+        val entry = existingEntry()
+        mockOwnedEntry(entry)
+
+        val exception = assertThrows<ResponseStatusException> {
+            libraryService.update(
+                userId,
+                entry.id,
+                UpdateLibraryEntryRequest(
+                    LibraryStatus.WATCHING,
+                    27,
+                    5
+                )
+            )
+        }
+
+        assertEquals(
+            HttpStatus.BAD_REQUEST,
+            exception.statusCode
+        )
+        assertEquals(3, entry.progress)
+        verify(libraryEntryRepository, never())
+            .save(any(LibraryEntry::class.java))
+    }
+
+    @Test
+    fun `update rejects rating outside zero to ten`() {
+        val entry = existingEntry()
+        mockOwnedEntry(entry)
+
+        val exception = assertThrows<ResponseStatusException> {
+            libraryService.update(
+                userId,
+                entry.id,
+                UpdateLibraryEntryRequest(
+                    LibraryStatus.WATCHING,
+                    12,
+                    11
+                )
+            )
+        }
+
+        assertEquals(
+            HttpStatus.BAD_REQUEST,
+            exception.statusCode
+        )
+        assertNull(entry.rating)
+        verify(libraryEntryRepository, never())
+            .save(any(LibraryEntry::class.java))
+    }
+
+    @Test
+    fun `update rejects anime with manga only status`() {
+        val entry = existingEntry()
+        mockOwnedEntry(entry)
+
+        val exception = assertThrows<ResponseStatusException> {
+            libraryService.update(
+                userId,
+                entry.id,
+                UpdateLibraryEntryRequest(
+                    LibraryStatus.READING,
+                    12,
+                    8
+                )
+            )
+        }
+
+        assertEquals(
+            HttpStatus.BAD_REQUEST,
+            exception.statusCode
+        )
+        assertEquals(LibraryStatus.WATCHING, entry.status)
+        verify(libraryEntryRepository, never())
+            .save(any(LibraryEntry::class.java))
+    }
+
+    @Test
+    fun `update cannot change another users entry`() {
+        val otherUserId = UUID.randomUUID()
+
+        // The repository does not return an entry owned by someone else.
+        `when`(
+            libraryEntryRepository.findByIdAndUser_Id(
+                12,
+                otherUserId
+            )
+        ).thenReturn(null)
+
+        val exception = assertThrows<ResponseStatusException> {
+            libraryService.update(
+                otherUserId,
+                12,
+                UpdateLibraryEntryRequest(
+                    LibraryStatus.COMPLETED,
+                    26,
+                    10
+                )
+            )
+        }
+
+        assertEquals(
+            HttpStatus.NOT_FOUND,
+            exception.statusCode
+        )
         verify(libraryEntryRepository, never())
             .save(any(LibraryEntry::class.java))
     }

@@ -1,9 +1,12 @@
+
 package com.cst438.team6.project3.library
 
 import com.cst438.team6.project3.service.LibraryService
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -23,7 +26,29 @@ class LibraryController(
         @AuthenticationPrincipal jwt: Jwt,
         @RequestBody request: CreateLibraryEntryRequest
     ): LibraryEntryResponse {
-        val userId = try {
+        return libraryService.create(
+            getUserId(jwt),
+            request
+        )
+    }
+
+    // Update an existing entry belonging to the signed-in user.
+    @PatchMapping("/{id}")
+    fun updateEntry(
+        @AuthenticationPrincipal jwt: Jwt,
+        @PathVariable id: Long,
+        @RequestBody request: UpdateLibraryEntryRequest
+    ): LibraryEntryResponse {
+        return libraryService.update(
+            getUserId(jwt),
+            id,
+            request
+        )
+    }
+
+    // Read the user ID from the authentication token.
+    private fun getUserId(jwt: Jwt): UUID {
+        return try {
             UUID.fromString(jwt.subject)
         } catch (_: IllegalArgumentException) {
             throw ResponseStatusException(
@@ -31,7 +56,5 @@ class LibraryController(
                 "Token subject is not a valid user ID."
             )
         }
-
-        return libraryService.create(userId, request)
     }
 }

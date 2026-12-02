@@ -1,3 +1,4 @@
+
 package com.cst438.team6.project3.library
 
 import com.cst438.team6.project3.TestcontainersConfiguration
@@ -19,12 +20,14 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT
 )
 @Import(TestcontainersConfiguration::class)
 class LibraryControllerIntegrationTest {
+
     @LocalServerPort
     private var port: Int = 0
 
@@ -59,6 +62,7 @@ class LibraryControllerIntegrationTest {
                 email = "emiliano@example.com"
             )
         )
+
         anime = titleRepository.save(
             Title(
                 title = "Cowboy Bebop",
@@ -66,6 +70,7 @@ class LibraryControllerIntegrationTest {
                 total = 26
             )
         )
+
         token = appTokenService.issueFor(user)
     }
 
@@ -73,6 +78,21 @@ class LibraryControllerIntegrationTest {
     fun tearDown() {
         libraryEntryRepository.deleteAll()
     }
+
+    // Create a saved entry for PATCH tests.
+    private fun createSavedEntry(): LibraryEntry {
+        return libraryEntryRepository.save(
+            LibraryEntry(
+                user = user,
+                title = anime,
+                status = LibraryStatus.WATCHING,
+                progress = 3,
+                rating = null
+            )
+        )
+    }
+
+    // Existing POST tests.
 
     @Test
     fun `authenticated user adds a title to their library`() {
@@ -100,6 +120,7 @@ class LibraryControllerIntegrationTest {
             .body("total", equalTo(26))
 
         val savedEntry = libraryEntryRepository.findAll().single()
+
         assertEquals(user.id, savedEntry.user.id)
         assertEquals(anime.id, savedEntry.title.id)
         assertEquals(0, savedEntry.progress)
@@ -192,5 +213,177 @@ class LibraryControllerIntegrationTest {
             .post("/api/library")
             .then()
             .statusCode(401)
+    }
+
+    // New PATCH tests for Issue #17.
+
+    @Test
+    fun `authenticated user updates and saves library entry`() {
+        val entry = createSavedEntry()
+
+        given()
+            .auth()
+            .oauth2(token)
+            .contentType(ContentType.JSON)
+            .body(
+                """
+                {
+                  "status": "COMPLETED",
+                  "progress": 26,
+                  "rating": 9
+                }
+                """.trimIndent()
+            )
+            .`when`()
+            .patch("/api/library/${entry.id}")
+            .then()
+            .statusCode(200)
+            .body("id", equalTo(entry.id.toInt()))
+            .body("status", equalTo("COMPLETED"))
+            .body("progress", equalTo(26))
+            .body("rating", equalTo(9))
+            .body("title", equalTo("Cowboy Bebop"))
+
+        // Read the entry again to verify database persistence.
+        val saved = libraryEntryRepository.findById(entry.id).orElseThrow()
+
+        assertEquals(LibraryStatus.COMPLETED, saved.status)
+        assertEquals(26, saved.progress)
+        assertEquals(9, saved.rating)
+    }
+
+    @Test
+    fun `user cannot update another users library entry`() {
+        val entry = createSavedEntry()
+
+        val otherUser = userRepository.save(
+            User(
+                username = "another-user",
+                email = "another@example.com"
+            )
+        )
+
+        val otherToken = appTokenService.issueFor(otherUser)
+
+        given()
+            .auth()
+            .oauth2(otherToken)
+            .contentType(ContentType.JSON)
+            .body(
+                """
+                {
+                  "status": "COMPLETED",
+                  "progress": 26,
+                  "rating": 10
+                }
+                """.trimIndent()
+            )
+            .`when`()
+            .patch("/api/library/${entry.id}")
+            .then()
+            .statusCode(404)
+
+        // An unauthorized request must not change the saved data.
+        val saved = libraryEntryRepository.findById(entry.id).orElseThrow()
+
+        assertEquals(LibraryStatus.WATCHING, saved.status)
+        assertEquals(3, saved.progress)
+        assertNull(saved.rating)
+    }
+
+    @Test
+    fun `library updates require authentication`() {
+        val entry = createSavedEntry()
+
+        given()
+            .contentType(ContentType.JSON)
+            .body(
+                """
+                {
+                  "status": "COMPLETED",
+                  "progress": 26,
+                  "rating": 9
+                }
+                """.trimIndent()
+            )
+            .`when`()
+            .patch("/api/library/${entry.id}")
+            .then()
+            .statusCode(401)
+    }
+
+    @Test
+    fun `updating an unknown entry returns not found`() {
+        given()
+            .auth()
+            .oauth2(token)
+            .contentType(ContentType.JSON)
+            .body(
+                """
+                {
+                  "status": "WATCHING",
+                  "progress": 5,
+                  "rating": 8
+                }
+                """.trimIndent()
+            )
+            .`when`()
+            .patch("/api/library/999999")
+            .then()
+            .statusCode(404)
+    }
+
+    @Test
+    fun `progress above episode total is rejected`() {
+        val entry = createSavedEntry()
+
+        given()
+            .auth()
+            .oauth2(token)
+            .contentType(ContentType.JSON)
+            .body(
+                """
+                {
+                  "status": "WATCHING",
+                  "progress": 30,
+                  "rating": 8
+                }
+                """.trimIndent()
+            )
+            .`when`()
+            .patch("/api/library/${entry.id}")
+            .then()
+            .statusCode(400)
+
+        val saved = libraryEntryRepository.findById(entry.id).orElseThrow()
+        assertEquals(3, saved.progress)
+    }
+
+    @Test
+    fun `invalid rating is rejected`() {
+        val entry = createSavedEntry()
+
+        given()
+            .auth()
+            .oauth2(token)
+            .contentType(ContentType.JSON)
+            .body(
+                """
+                {
+                  "status": "WATCHING",
+                  "progress": 10,
+                  "rating": 15
+                }
+                """.trimIndent()
+            )
+            .`when`()
+            .patch("/api/library/${entry.id}")
+            .then()
+            .statusCode(400)
+
+        val saved = libraryEntryRepository.findById(entry.id).orElseThrow()
+
+        assertEquals(3, saved.progress)
+        assertNull(saved.rating)
     }
 }

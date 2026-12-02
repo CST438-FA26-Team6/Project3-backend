@@ -1,3 +1,4 @@
+
 package com.cst438.team6.project3.library
 
 import com.cst438.team6.project3.title.MediaType
@@ -5,6 +6,13 @@ import com.cst438.team6.project3.title.MediaType
 data class CreateLibraryEntryRequest(
     val titleId: Long,
     val status: LibraryStatus
+)
+
+// Information the user can update in their library entry.
+data class UpdateLibraryEntryRequest(
+    val status: LibraryStatus,
+    val progress: Int,
+    val rating: Int?
 )
 
 data class LibraryEntryResponse(
