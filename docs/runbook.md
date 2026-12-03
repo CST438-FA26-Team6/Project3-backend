@@ -396,6 +396,91 @@ Confirm the backend reports:
 {"status":"UP"}
 ```
 
+## 14. Database unreachable
+
+Possible signs of a database problem include:
+
+- backend startup failure
+- database connection errors in backend logs
+- API operations requiring database access failing
+- unhealthy application behavior
+- database paused
+
+### What the failure may look like
+
+If the production database cannot be reached, one or more of the following may
+happen:
+
+- the backend fails to start
+- Render reports that the service is unavailable or unhealthy
+- `/actuator/health` reports `"status":"DOWN"`
+- database-backed API requests return a server error
+- the frontend cannot load database-backed data
+- Render logs show a database connection or authentication error
+
+The exact HTTP status depends on where the database failure occurs. A database
+problem does not normally result in `404 Not Found`. Check both the health
+endpoint and the Render logs instead of relying on one specific HTTP status.
+
+### Step 1: Check Supabase
+
+1. Sign in to the Supabase Dashboard.
+2. Select the project `Project 3`.
+3. Select `AnimeTracker`.
+4. Confirm the hosted database is available.
+5. Check for any database warnings or errors.
+
+### Step 2: Check the backend in Render
+
+1. Sign in to Render.
+2. Open `anime-manga-tracker-api`.
+3. Open Logs.
+4. Look for database connection or authentication errors.
+5. If the backend failed during startup, check the startup logs for the
+   database error.
+
+### Step 3: Check the database configuration
+
+1. In `anime-manga-tracker-api`, open Environment.
+2. Confirm the backend database environment variable or variables are present.
+3. Confirm the production database configuration has not been accidentally
+   removed or changed.
+4. If the Supabase database password was recently rotated, confirm the Render
+   database configuration was also updated with the new credential.
+5. Confirm the backend can reach the database host.
+
+Do not replace production database credentials with local-development
+credentials.
+
+### Step 4: Check whether the backend recovered
+
+After correcting the database problem, verify the production backend:
+
+```text
+https://anime-manga-tracker-api.onrender.com/actuator/health
+```
+
+Expected result after recovery:
+
+```json
+{"status":"UP"}
+```
+
+If the backend still cannot connect, return to the Render logs and check the
+current database error.
+
+### Step 5: Verify a normal API operation
+
+After database connectivity is restored:
+
+1. Open the production frontend.
+2. Sign in normally.
+3. Perform a normal API operation that requires database access.
+4. Confirm the operation succeeds.
+
+If the health endpoint reports `UP` but database-backed API operations still
+fail, check the Render logs for the failing request.
+
 ## Troubleshooting
 
 ### Docker is not running
