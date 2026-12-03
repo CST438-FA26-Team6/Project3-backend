@@ -156,6 +156,246 @@ docker compose down -v
 The `-v` command permanently deletes the local Docker database volume. It
 does not affect Supabase or Render.
 
+## 8. Rotate a leaked secret
+
+Rotate a secret if it is exposed, committed, shared incorrectly, or otherwise
+requires replacement.
+
+### Step 1: Identify the exposed secret
+
+Before rotating anything, identify which credential was reported as exposed.
+Normally you would receive an initial alert, security notification,
+secret-scanning result, or incident report with information needed to identify
+the affected credential.
+
+Examples:
+
+- GitHub: Check the GitHub Secret Scanning alert to see which credential was detected.
+- Google: Check the Google security notification or incident information to identify the affected credential.
+- JWT signing key: Check the secret-scanning alert or incident report for `APP_JWT_SECRET_BASE64`.
+- Database credential: Check the security alert or incident report to confirm that the production database credential is the affected secret.
+
+Identify the leak:
+
+```text
+APP_JWT_SECRET_BASE64
+GITHUB_CLIENT_SECRET
+GOOGLE_WEB_CLIENT_SECRET
+Database credential
+```
+
+### APP_JWT_SECRET_BASE64
+
+#### Step 1: Generate a replacement key
+
+1. The backend uses HS256, so generate a new random 32-byte signing key and
+   encode it as Base64. HS256 requires at least 256 bits of key material.
+
+2. In Windows PowerShell paste:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+$rng.Dispose()
+```
+
+3. macOS/Linux:
+
+```bash
+openssl rand -base64 32
+```
+
+4. Copy the key.
+
+#### Step 2: Paste that key into Render
+
+1. Login to Render and open the dashboard.
+2. Select `anime-manga-tracker-api`.
+3. Click on Environment on the left panel.
+4. Click on Edit on the right of Environment Variables.
+5. Find `APP_JWT_SECRET_BASE64`.
+6. In the value, replace the old value with the newly generated key.
+7. Click on Save and Deploy.
+
+#### Step 3: Replace the CI key
+
+1. Make a new key again using Step 1 in `APP_JWT_SECRET_BASE64`.
+2. Open `https://github.com/CST438-FA26-Team6/Project3-backend`.
+3. Click on the Settings tab, which is to the right of Insights.
+4. On the left side click on Secrets and variables.
+5. Then click on Actions.
+6. In Repository secrets click the pencil near `APP_JWT_SECRET_BASE64`.
+7. Replace the old value with the newly generated key.
+8. Click on Save.
+
+#### Step 4: Replace in Dependabot
+
+1. Make a new key again using Step 1 in `APP_JWT_SECRET_BASE64`.
+2. Open `https://github.com/CST438-FA26-Team6/Project3-backend`.
+3. Click on the Settings tab, which is to the right of Insights.
+4. On the left side click on Secrets and variables.
+5. Then click on Dependabot.
+6. In Repository secrets click the pencil near `APP_JWT_SECRET_BASE64`.
+7. Replace the old value with the newly generated key.
+8. Click on Save.
+
+#### Step 5: Replace local `.env`
+
+Make sure that you do not commit this. This is local. If `.gitignore` does not
+catch this for any reason, make sure never to commit any secrets.
+
+1. Make a new key again using Step 1 in `APP_JWT_SECRET_BASE64`.
+2. Find the file named `.env`.
+3. Find:
+
+```env
+APP_JWT_SECRET_BASE64=
+```
+
+4. Replace the old value with the newly generated key.
+
+#### Step 6: Restart local development
+
+In the terminal run:
+
+```bash
+docker compose down
+docker compose up --build
+```
+
+### GITHUB_CLIENT_SECRET
+
+#### Step 1: Generate a new secret
+
+1. Open the GitHub OAuth application.
+2. Sign in to GitHub with the account that owns the OAuth application.
+3. Open Settings.
+4. Open Developer settings.
+5. Select OAuth Apps.
+6. Select Anime and Manga Tracker.
+7. In the client-secret section press Generate a new client secret.
+8. Copy the secret.
+
+#### Step 2: Paste that secret into Render
+
+1. Login to Render and open the dashboard.
+2. Select `anime-manga-tracker-api`.
+3. Click on Environment on the left panel.
+4. Click on Edit on the right of Environment Variables.
+5. Find `GITHUB_CLIENT_SECRET`.
+6. In the value, replace the old value with the newly generated secret.
+7. Click on Save and Deploy.
+
+#### Step 3: Replace local `.env`
+
+Make sure that you do not commit this. This is local. If `.gitignore` does not
+catch this for any reason, make sure never to commit any secrets.
+
+1. Find the file named `.env`.
+2. Find:
+
+```env
+GITHUB_CLIENT_SECRET=
+```
+
+3. Replace the old value with the newly generated secret.
+
+#### Step 4: Restart local development
+
+In the terminal run:
+
+```bash
+docker compose down
+docker compose up --build
+```
+
+### GOOGLE_WEB_CLIENT_SECRET
+
+#### Step 1: Generate a new secret
+
+1. Sign in to the Google Cloud Console.
+2. Select the Google Cloud project Anime and Manga Tracker.
+3. Click on Clients on the left.
+4. Find Anime Manga Tracker Web.
+5. Find Client secrets.
+6. Find the old Client Secret and press on the trash icon to remove it.
+7. Press the add button to generate a new secret.
+8. Copy the new secret.
+
+#### Step 2: Paste that secret into Render
+
+1. Login to Render and open the dashboard.
+2. Select `anime-manga-tracker-api`.
+3. Click on Environment on the left panel.
+4. Click on Edit on the right of Environment Variables.
+5. Find `GOOGLE_WEB_CLIENT_SECRET`.
+6. In the value, replace the old value with the newly generated secret.
+7. Click on Save and Deploy.
+
+#### Step 3: Replace local `.env`
+
+Make sure that you do not commit this. This is local. If `.gitignore` does not
+catch this for any reason, make sure never to commit any secrets.
+
+1. Find the file named `.env`.
+2. Find:
+
+```env
+GOOGLE_WEB_CLIENT_SECRET=
+```
+
+3. Replace the old value with the newly generated secret.
+
+#### Step 4: Restart local development
+
+In the terminal run:
+
+```bash
+docker compose down
+docker compose up --build
+```
+
+### Database credential
+
+#### Step 1: Generate a new Supabase database password
+
+1. Sign in to the Supabase Dashboard.
+2. Select the project Project 3.
+3. Select AnimeTracker.
+4. On the left side go to Database.
+5. Select Settings under Configuration.
+6. In Database Settings, find Database access and Password access.
+7. Press the button to reset the password.
+8. Copy the new secret.
+
+#### Step 2: Update the database credential in Render
+
+1. Login to Render and open the dashboard.
+2. Select `anime-manga-tracker-api`.
+3. Click on Environment on the left panel.
+4. Click on Edit on the right of Environment Variables.
+5. Find the database variable currently being used for the production Supabase connection.
+6. Update the existing database configuration with the newly generated Supabase password.
+7. Click on Save and Deploy.
+
+### For each secret after replacing
+
+Wait for the Render deployment to finish.
+
+Verify:
+
+```text
+https://anime-manga-tracker-api.onrender.com/actuator/health
+```
+
+Confirm the backend reports:
+
+```json
+{"status":"UP"}
+```
+
 ## Troubleshooting
 
 ### Docker is not running
