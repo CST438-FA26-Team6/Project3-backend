@@ -527,3 +527,351 @@ Record every command, its result, and any unclear instruction while testing.
 | `docker compose up --build` |  |  |
 | `curl http://localhost:8080/actuator/health` |  |  |
 | `./gradlew clean check` |  |  |
+
+## Production dry runs
+
+The following dry runs use the deployed frontend and backend services:
+
+- Frontend: https://anime-manga-tracker.onrender.com/
+- Backend: https://anime-manga-tracker-api.onrender.com/
+
+Never place passwords, application tokens, OAuth secrets, JWT signing keys, or
+database credentials in screenshots, recordings, GitHub, documentation, or
+chat.
+
+### Dry Run 1: Non-owner resource request
+
+**Frontend issue:** https://github.com/CST438-FA26-Team6/Project3/issues/100
+
+**Backend issue:** https://github.com/CST438-FA26-Team6/Project3-backend/issues/75
+
+Person A creates a library entry. Person B then attempts to update Person A's
+entry through the deployed Render API. Use two different Google accounts and
+separate browser sessions.
+
+#### Person A
+
+1. Open the deployed frontend in a normal browser window.
+2. Open the browser developer tools and select the Network tab.
+3. Sign in with Person A's Google account.
+4. Find the request to /auth/google and open its Response tab.
+5. Copy only the token value, without its quotation marks.
+6. Store it without displaying it:
+
+    read -s PERSON_A_TOKEN
+
+7. Find a title:
+
+    curl -sS "https://anime-manga-tracker-api.onrender.com/api/titles?query=Cowboy" -H "Authorization: Bearer $PERSON_A_TOKEN"
+
+8. Set the returned title ID. The demonstrated title ID was 15:
+
+    TITLE_ID=15
+
+9. Create the library entry:
+
+    curl -sS -X POST "https://anime-manga-tracker-api.onrender.com/api/library" -H "Authorization: Bearer $PERSON_A_TOKEN" -H "Content-Type: application/json" -d "{\"titleId\":$TITLE_ID,\"status\":\"WATCHING\"}"
+
+The demonstrated response was:
+
+    {"id":3,"titleId":15,"title":"Cowboy Bebop","mediaType":"ANIME","status":"WATCHING","progress":0,"total":null,"rating":null}
+
+Set the returned entry ID:
+
+    ENTRY_ID=3
+
+#### Person B
+
+1. Open the deployed frontend in an incognito window or another browser.
+2. Open the browser developer tools and select the Network tab.
+3. Sign in with Person B's Google account.
+4. Find the request to /auth/google and open its Response tab.
+5. Copy only the token value, without its quotation marks.
+6. Store it without displaying it:
+
+    read -s PERSON_B_TOKEN
+
+7. Attempt to update Person A's entry:
+
+    curl -i -X PATCH "https://anime-manga-tracker-api.onrender.com/api/library/$ENTRY_ID" -H "Authorization: Bearer $PERSON_B_TOKEN" -H "Content-Type: application/json" -d '{"status":"COMPLETED","progress":0,"rating":1}'
+
+The response should return HTTP 404 and report that the library entry was not
+found. Returning 404 prevents Person B from learning whether another user's
+private resource exists.
+
+If creation returns 409, choose a title that is not already in Person A's
+library. If either request returns 401, sign in again and copy a new token.
+
+Remove both tokens after the demonstration:
+
+    unset PERSON_A_TOKEN PERSON_B_TOKEN
+
+### Dry Run 2: Roll back production and deploy forward
+
+**Frontend issue:** https://github.com/CST438-FA26-Team6/Project3/issues/101
+
+**Backend issue:** https://github.com/CST438-FA26-Team6/Project3-backend/issues/76
+
+Before starting, notify the team, confirm that no one else is deploying, and
+confirm that the current and previous releases do not contain incompatible
+database changes. Do not change any Render environment variables.
+
+#### Roll back
+
+1. Open the anime-manga-tracker-api service in Render.
+2. Open the Deploys page.
+3. Record the commit ID of the current live deployment.
+4. Find the previous successful deployment and select Rollback.
+5. On the confirmation page, select Rollback to this deploy.
+6. Wait for the rollback deployment to report Live.
+7. Confirm that the previous commit is now live.
+8. Check production health:
+
+    curl -i https://anime-manga-tracker-api.onrender.com/actuator/health
+
+The response should return HTTP 200 with:
+
+    {"status":"UP"}
+
+Open the deployed frontend and confirm it can reach the backend.
+
+#### Deploy forward
+
+1. Return to the backend service's Deploys page.
+2. Open Manual Deploy and select Deploy latest commit.
+3. Confirm the deployment and wait for it to report Live.
+4. Confirm that the live commit matches the commit recorded before rollback.
+5. Check production health again:
+
+    curl -i https://anime-manga-tracker-api.onrender.com/actuator/health
+
+6. Confirm the response returns HTTP 200 with {"status":"UP"}.
+7. Open the frontend and verify it can reach the backend.
+8. Open the service Settings page and turn automatic deploys back on if the
+   dashboard rollback disabled them.
+
+If the previous release fails, immediately use Manual Deploy > Deploy latest
+commit and verify the health endpoint again.
+
+### Dry Run 3: Health endpoint and request log
+
+**Frontend issue:** https://github.com/CST438-FA26-Team6/Project3/issues/102
+
+**Backend issue:** https://github.com/CST438-FA26-Team6/Project3-backend/issues/77
+
+1. Open the anime-manga-tracker-api service in Render.
+2. Open the Logs page.
+3. Request production health:
+
+    curl -i https://anime-manga-tracker-api.onrender.com/actuator/health
+
+4. Confirm the response returns HTTP 200 with:
+
+    {"status":"UP"}
+
+5. Return to Render Logs and search for /actuator/health.
+6. Confirm the matching line resembles:
+
+    HTTP request method=GET path=/actuator/health status=200 durationMs=4
+
+The duration will vary. The log must include the method, path, status, and
+duration without exposing authorization tokens, passwords, query parameters,
+or other secrets.
+
+If the service is sleeping, wait for it to start and repeat the request. If the
+health request succeeds but no log appears, confirm that Render deployed the
+commit containing RequestLoggingFilter, refresh the logs, and repeat the
+request.
+
+### Dry Run 4: Revoke administrator access
+
+**Frontend issue:** https://github.com/CST438-FA26-Team6/Project3/issues/103
+
+**Backend issue:** https://github.com/CST438-FA26-Team6/Project3-backend/issues/78
+
+Use two different accounts that initially have the ADMIN role.
+
+#### Confirm Person B is an administrator
+
+1. Sign in as Person B through the deployed frontend.
+2. Open developer tools and select the Console tab.
+3. Run:
+
+    fetch('https://anime-manga-tracker-api.onrender.com/api/admin/users', { headers: { Authorization: 'Bearer ' + localStorage.getItem('app_jwt') } }).then(response => console.log('Admin endpoint status:', response.status))
+
+4. Confirm the console reports:
+
+    Admin endpoint status: 200
+
+Do not paste tokens or secret keys into the console.
+
+#### Revoke Person B
+
+1. Sign in as Person A.
+2. Open Settings and find Person B in the user list.
+3. Select Revoke Admin and confirm the action.
+4. Confirm that Person B's displayed role is USER.
+5. Have Person B log out and sign in again so the new token contains the
+   updated role.
+6. As Person B, repeat the admin endpoint request in the Console.
+7. Confirm the request returns HTTP 403 and the console reports:
+
+    Admin endpoint status: 403
+
+Related backend test:
+
+https://github.com/CST438-FA26-Team6/Project3-backend/blob/main/src/test/kotlin/com/cst438/team6/project3/user/AdminUserApiIntegrationTest.kt
+
+### Dry Run 5: Rotate a leaked secret
+
+**Frontend issue:** https://github.com/CST438-FA26-Team6/Project3/issues/104
+
+**Backend issue:** https://github.com/CST438-FA26-Team6/Project3-backend/issues/79
+
+**Frontend PR:** https://github.com/CST438-FA26-Team6/Project3/pull/109
+
+**Backend PR:** https://github.com/CST438-FA26-Team6/Project3-backend/pull/82
+
+First identify the exposed credential from the security alert, secret-scanning
+result, or incident report. Possible credentials include:
+
+- APP_JWT_SECRET_BASE64
+- GITHUB_CLIENT_SECRET
+- GOOGLE_WEB_CLIENT_SECRET
+- Production database password
+
+Never display or record the old or replacement value.
+
+#### Rotate APP_JWT_SECRET_BASE64
+
+Generate a new 32-byte Base64 key.
+
+Windows PowerShell:
+
+    $bytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $rng.GetBytes($bytes)
+    [Convert]::ToBase64String($bytes)
+    $rng.Dispose()
+
+macOS or Linux:
+
+    openssl rand -base64 32
+
+Update the key in each required location:
+
+1. In Render, open anime-manga-tracker-api > Environment.
+2. Replace APP_JWT_SECRET_BASE64 and select Save and Deploy.
+3. In the backend GitHub repository, open Settings > Secrets and variables >
+   Actions and replace the APP_JWT_SECRET_BASE64 repository secret.
+4. Open Settings > Secrets and variables > Dependabot and replace the
+   APP_JWT_SECRET_BASE64 Dependabot secret with a separate CI-only key.
+5. Replace the value in the local backend .env file. Never commit .env.
+6. Restart local development if it also needs verification:
+
+    docker compose down
+    docker compose up --build
+
+Rotating the production JWT key invalidates existing application tokens. Users
+must sign in again.
+
+#### Rotate GITHUB_CLIENT_SECRET
+
+1. Sign in to the GitHub account that owns the OAuth application.
+2. Open Settings > Developer settings > OAuth Apps.
+3. Select Anime and Manga Tracker.
+4. Generate and copy a new client secret.
+5. Replace GITHUB_CLIENT_SECRET in the Render environment and select Save and
+   Deploy.
+6. Replace GITHUB_CLIENT_SECRET in the local backend .env file without
+   committing it.
+7. Verify GitHub sign-in after deployment.
+
+#### Rotate GOOGLE_WEB_CLIENT_SECRET
+
+1. Sign in to Google Cloud Console.
+2. Select the Anime and Manga Tracker project.
+3. Open Clients and select Anime Manga Tracker Web.
+4. Generate a replacement client secret and retire the exposed secret.
+5. Replace GOOGLE_WEB_CLIENT_SECRET in the Render environment and select Save
+   and Deploy.
+6. Replace GOOGLE_WEB_CLIENT_SECRET in the local backend .env file without
+   committing it.
+7. Verify Google sign-in after deployment.
+
+#### Rotate the production database password
+
+1. Sign in to Supabase and select Project 3 > AnimeTracker.
+2. Open Database > Settings.
+3. Reset the database password and securely copy the replacement.
+4. In Render, open anime-manga-tracker-api > Environment.
+5. Replace the production database password in the applicable database
+   environment variable.
+6. Select Save and Deploy.
+
+After rotating any production secret, wait for Render to finish deploying and
+check:
+
+    curl -i https://anime-manga-tracker-api.onrender.com/actuator/health
+
+Confirm the backend returns HTTP 200 with {"status":"UP"}. Also verify the
+affected login provider or database-backed operation.
+
+### Dry Run 6: Database unreachable
+
+**Frontend issue:** https://github.com/CST438-FA26-Team6/Project3/issues/105
+
+**Backend issue:** https://github.com/CST438-FA26-Team6/Project3-backend/issues/80
+
+**Backend PR:** https://github.com/CST438-FA26-Team6/Project3-backend/pull/83
+
+Possible signs of a database problem include:
+
+- Backend startup failure
+- Database connection errors in Render logs
+- Database-backed API operations failing
+- Unhealthy application behavior
+
+#### Check Supabase
+
+1. Sign in to Supabase.
+2. Select Project 3 > AnimeTracker.
+3. Confirm that the project and database are available.
+4. Check for database warnings or errors.
+
+#### Check Render
+
+1. Open the anime-manga-tracker-api service.
+2. Open Logs.
+3. Look for database connection or authentication failures.
+4. If startup failed, inspect the startup logs for the database error.
+
+#### Check production database configuration
+
+1. Open the service's Environment page.
+2. Confirm that all database environment variables are present.
+3. Confirm that the production values were not accidentally removed or
+   changed.
+4. If the Supabase password was rotated, confirm that Render was updated with
+   the replacement.
+
+Never expose the production password or complete connection information. Do
+not replace production database credentials with local-development values.
+
+#### Verify recovery
+
+1. After correcting the database configuration, check production health:
+
+    curl -i https://anime-manga-tracker-api.onrender.com/actuator/health
+
+2. Confirm the response returns HTTP 200 with:
+
+    {"status":"UP"}
+
+3. Open the deployed frontend and sign in with a test account.
+4. Perform a database-backed operation, such as searching for a title or
+   updating a library entry.
+5. Confirm the operation succeeds without a database error.
+
+Dry Run 6 is complete when the database is available, production health
+reports UP, and a normal database-backed operation succeeds.
