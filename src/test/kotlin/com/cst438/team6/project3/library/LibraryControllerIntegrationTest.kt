@@ -95,6 +95,61 @@ class LibraryControllerIntegrationTest {
     // Existing POST tests.
 
     @Test
+    fun `authenticated user gets only their library entries`() {
+        val ownEntry = createSavedEntry()
+        val otherUser = userRepository.save(
+            User(
+                username = "another-user",
+                email = "another@example.com"
+            )
+        )
+        libraryEntryRepository.save(
+            LibraryEntry(
+                user = otherUser,
+                title = anime,
+                status = LibraryStatus.COMPLETED,
+                progress = 26,
+                rating = 10
+            )
+        )
+
+        given()
+            .auth()
+            .oauth2(token)
+            .`when`()
+            .get("/api/library")
+            .then()
+            .statusCode(200)
+            .body("size()", equalTo(1))
+            .body("[0].id", equalTo(ownEntry.id.toInt()))
+            .body("[0].titleId", equalTo(anime.id.toInt()))
+            .body("[0].title", equalTo("Cowboy Bebop"))
+            .body("[0].status", equalTo("WATCHING"))
+            .body("[0].progress", equalTo(3))
+    }
+
+    @Test
+    fun `authenticated user with no entries gets an empty library`() {
+        given()
+            .auth()
+            .oauth2(token)
+            .`when`()
+            .get("/api/library")
+            .then()
+            .statusCode(200)
+            .body("size()", equalTo(0))
+    }
+
+    @Test
+    fun `reading a library requires authentication`() {
+        given()
+            .`when`()
+            .get("/api/library")
+            .then()
+            .statusCode(401)
+    }
+
+    @Test
     fun `authenticated user adds a title to their library`() {
         given()
             .auth()
@@ -385,5 +440,55 @@ class LibraryControllerIntegrationTest {
 
         assertEquals(3, saved.progress)
         assertNull(saved.rating)
+    }
+
+    @Test
+    fun `authenticated user removes their library entry`() {
+        val entry = createSavedEntry()
+
+        given()
+            .auth()
+            .oauth2(token)
+            .`when`()
+            .delete("/api/library/${entry.id}")
+            .then()
+            .statusCode(204)
+
+        assertEquals(false, libraryEntryRepository.existsById(entry.id))
+    }
+
+    @Test
+    fun `user cannot remove another users library entry`() {
+        val entry = createSavedEntry()
+        val otherUser = userRepository.save(
+            User(
+                username = "another-user",
+                email = "another@example.com"
+            )
+        )
+        val otherToken = appTokenService.issueFor(otherUser)
+
+        given()
+            .auth()
+            .oauth2(otherToken)
+            .`when`()
+            .delete("/api/library/${entry.id}")
+            .then()
+            .statusCode(404)
+
+        assertEquals(true, libraryEntryRepository.existsById(entry.id))
+    }
+
+    @Test
+    fun `removing a library entry requires authentication`() {
+        val entry = createSavedEntry()
+
+        given()
+            .`when`()
+            .delete("/api/library/${entry.id}")
+            .then()
+            .statusCode(401)
+
+        assertEquals(true, libraryEntryRepository.existsById(entry.id))
     }
 }

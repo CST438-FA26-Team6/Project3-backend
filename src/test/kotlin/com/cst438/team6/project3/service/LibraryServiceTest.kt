@@ -85,6 +85,24 @@ class LibraryServiceTest {
     // Existing create tests.
 
     @Test
+    fun `find all returns the signed in users library entries`() {
+        val entry = existingEntry()
+        `when`(
+            libraryEntryRepository
+                .findAllByUser_IdOrderByIdDesc(userId)
+        ).thenReturn(listOf(entry))
+
+        val result = libraryService.findAllForUser(userId)
+
+        assertEquals(1, result.size)
+        assertEquals(entry.id, result.single().id)
+        assertEquals(anime.id, result.single().titleId)
+        assertEquals("Cowboy Bebop", result.single().title)
+        verify(libraryEntryRepository)
+            .findAllByUser_IdOrderByIdDesc(userId)
+    }
+
+    @Test
     fun `create saves an owned entry with progress zero`() {
         `when`(userRepository.findById(userId))
             .thenReturn(Optional.of(user))
@@ -405,5 +423,33 @@ class LibraryServiceTest {
         )
         verify(libraryEntryRepository, never())
             .save(any(LibraryEntry::class.java))
+    }
+
+    @Test
+    fun `delete removes an entry owned by the signed in user`() {
+        val entry = existingEntry()
+        `when`(
+            libraryEntryRepository.findByIdAndUser_Id(entry.id, userId)
+        ).thenReturn(entry)
+
+        libraryService.delete(userId, entry.id)
+
+        verify(libraryEntryRepository).delete(entry)
+    }
+
+    @Test
+    fun `delete cannot remove another users entry`() {
+        val otherUserId = UUID.randomUUID()
+        `when`(
+            libraryEntryRepository.findByIdAndUser_Id(12, otherUserId)
+        ).thenReturn(null)
+
+        val exception = assertThrows<ResponseStatusException> {
+            libraryService.delete(otherUserId, 12)
+        }
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
+        verify(libraryEntryRepository, never())
+            .delete(any(LibraryEntry::class.java))
     }
 }

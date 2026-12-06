@@ -5,6 +5,8 @@ import com.cst438.team6.project3.service.LibraryService
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -20,6 +22,13 @@ import java.util.UUID
 class LibraryController(
     private val libraryService: LibraryService
 ) {
+    @GetMapping
+    fun getEntries(
+        @AuthenticationPrincipal jwt: Jwt
+    ): List<LibraryEntryResponse> {
+        return libraryService.findAllForUser(getUserId(jwt))
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun createEntry(
@@ -44,6 +53,15 @@ class LibraryController(
             id,
             request
         )
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteEntry(
+        @AuthenticationPrincipal jwt: Jwt,
+        @PathVariable id: Long
+    ) {
+        libraryService.delete(getUserId(jwt), id)
     }
 
     // Read the user ID from the authentication token.
