@@ -164,6 +164,20 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
   /api/library:
+    get:
+      tags: [Library]
+      summary: Get the current user's library
+      responses:
+        '200':
+          description: Library entries owned by the current user, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LibraryEntryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
       tags: [Library]
       summary: Add a title to the current user's library
@@ -192,6 +206,46 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /api/library/{entryId}:
+    parameters:
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    patch:
+      tags: [Library]
+      summary: Update an entry in the current user's library
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLibraryEntryRequest'
+      responses:
+        '200':
+          description: Updated library entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryEntryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Library]
+      summary: Remove an entry from the current user's library
+      responses:
+        '204':
+          description: Library entry removed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/users/me:
     get:
       tags: [Users]
@@ -414,6 +468,19 @@ components:
           format: int64
         status:
           $ref: '#/components/schemas/LibraryStatus'
+    UpdateLibraryEntryRequest:
+      type: object
+      required: [status, progress]
+      properties:
+        status:
+          $ref: '#/components/schemas/LibraryStatus'
+        progress:
+          type: integer
+          minimum: 0
+        rating:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 10
     LibraryEntryResponse:
       type: object
       required: [id, titleId, title, mediaType, status, progress]

@@ -6,6 +6,10 @@ import java.util.UUID
 
 interface LibraryEntryRepository : JpaRepository<LibraryEntry, Long> {
 
+    fun findAllByUser_IdOrderByIdDesc(
+        userId: UUID
+    ): List<LibraryEntry>
+
     fun existsByUser_IdAndTitle_Id(
         userId: UUID,
         titleId: Long

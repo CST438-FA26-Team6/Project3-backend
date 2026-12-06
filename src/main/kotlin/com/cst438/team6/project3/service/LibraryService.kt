@@ -20,6 +20,15 @@ class LibraryService(
     private val userRepository: UserRepository,
     private val titleRepository: TitleRepository
 ) {
+    @Transactional(readOnly = true)
+    fun findAllForUser(
+        authenticatedUserId: UUID
+    ): List<LibraryEntryResponse> {
+        return libraryEntryRepository
+            .findAllByUser_IdOrderByIdDesc(authenticatedUserId)
+            .map(LibraryEntryResponse::from)
+    }
+
     // Keep the existing functionality for adding titles.
     @Transactional
     fun create(
@@ -126,5 +135,21 @@ class LibraryService(
         // Save the changes and return the updated entry.
         val savedEntry = libraryEntryRepository.save(entry)
         return LibraryEntryResponse.from(savedEntry)
+    }
+
+    @Transactional
+    fun delete(
+        authenticatedUserId: UUID,
+        entryId: Long
+    ) {
+        val entry = libraryEntryRepository.findByIdAndUser_Id(
+            entryId,
+            authenticatedUserId
+        ) ?: throw ResponseStatusException(
+            HttpStatus.NOT_FOUND,
+            "Library entry not found."
+        )
+
+        libraryEntryRepository.delete(entry)
     }
 }
