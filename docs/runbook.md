@@ -60,6 +60,18 @@ Username: demo
 Password: demo-password
 ```
 
+The seed also provides a local administrator account for testing admin-only
+screens and endpoints:
+
+```text
+Username: admin-demo
+Password: admin-password
+```
+
+Both accounts are created only when `scripts/seed.sql` is manually loaded into
+the local Docker database. Never load this seed into Render, Supabase, or any
+other hosted database.
+
 ## 4. Start the local stack
 
 ```bash
@@ -114,6 +126,17 @@ curl -X POST http://localhost:8080/auth/login \
 
 The response should contain an application JWT and a user whose role is
 `USER`.
+
+Verify the local administrator login:
+
+```bash
+curl -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin-demo","password":"admin-password"}'
+```
+
+The response should contain an application JWT and a user whose role is
+`ADMIN`.
 
 ## 6. Run the test suite
 

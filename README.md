@@ -91,6 +91,17 @@ Username: demo
 Password: demo-password
 ```
 
+To test administrator-only features locally, use the seeded admin account:
+
+```text
+Username: admin-demo
+Password: admin-password
+```
+
+These accounts are inserted only when you manually run `scripts/seed.sql`
+against the local Docker database. Never run this seed against Render,
+Supabase, or another hosted database.
+
 Run the seed script below before using this account.
 
 ## Start the API and PostgreSQL
@@ -151,6 +162,18 @@ curl -X POST http://localhost:8080/auth/login \
 
 The response should contain an application JWT and the demo user with the
 `USER` role.
+
+Verify the local administrator login:
+
+```bash
+curl -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin-demo","password":"admin-password"}'
+```
+
+The response should contain an application JWT and a user with the `ADMIN`
+role. Configure the frontend to use `http://localhost:8080`, then sign in with
+the same credentials to test administrator screens.
 
 ## Run the tests
 

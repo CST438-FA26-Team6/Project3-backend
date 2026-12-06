@@ -11,6 +11,22 @@ ON CONFLICT (email) DO UPDATE SET
     password_hash = EXCLUDED.password_hash,
     role = EXCLUDED.role;
 
+-- Local-only administrator account for testing admin screens and endpoints.
+-- This seed file is intended for the local Docker database only. Do not run
+-- it against Render, Supabase, or another hosted database.
+INSERT INTO users (id, username, email, password_hash, role)
+VALUES (
+    '00000000-0000-0000-0000-000000000002',
+    'admin-demo',
+    'admin-demo@example.com',
+    '$2y$10$V2sZxSDZBEbqWyHTJKLKQ.mQ4QLBpOqZg5e4DSW5OPnzASbNMsZiO',
+    'ADMIN'
+)
+ON CONFLICT (email) DO UPDATE SET
+    username = EXCLUDED.username,
+    password_hash = EXCLUDED.password_hash,
+    role = EXCLUDED.role;
+
 INSERT INTO titles (title, media_type, total_episodes_chapters)
 SELECT seed.title, seed.media_type, seed.total
 FROM (
