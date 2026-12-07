@@ -1,4 +1,3 @@
-
 package com.cst438.team6.project3.library
 
 import org.springframework.data.jpa.repository.JpaRepository
@@ -8,6 +7,12 @@ interface LibraryEntryRepository : JpaRepository<LibraryEntry, Long> {
 
     fun findAllByUser_IdOrderByIdDesc(
         userId: UUID
+    ): List<LibraryEntry>
+
+    // Retrieve only the signed-in user's entries matching a tracking status.
+    fun findAllByUser_IdAndStatusOrderByIdDesc(
+        userId: UUID,
+        status: LibraryStatus
     ): List<LibraryEntry>
 
     fun existsByUser_IdAndTitle_Id(

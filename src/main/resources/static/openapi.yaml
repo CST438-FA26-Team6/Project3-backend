@@ -164,9 +164,22 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
   /api/library:
+
     get:
-      tags: [Library]
+      tags: [ Library ]
       summary: Get the current user's library
+      description: >
+        Retrieve the authenticated user's library entries, newest first.
+        Optionally filter by tracking status. If no entries match,
+        an empty array is returned.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter library entries by tracking status.
+          schema:
+            $ref: '#/components/schemas/LibraryStatus'
+          example: WATCHING
       responses:
         '200':
           description: Library entries owned by the current user, newest first
@@ -176,8 +189,11 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/LibraryEntryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+
     post:
       tags: [Library]
       summary: Add a title to the current user's library
