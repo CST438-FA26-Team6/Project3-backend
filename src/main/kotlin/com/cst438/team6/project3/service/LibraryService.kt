@@ -5,6 +5,7 @@ import com.cst438.team6.project3.library.CreateLibraryEntryRequest
 import com.cst438.team6.project3.library.LibraryEntry
 import com.cst438.team6.project3.library.LibraryEntryRepository
 import com.cst438.team6.project3.library.LibraryEntryResponse
+import com.cst438.team6.project3.library.LibraryStatus
 import com.cst438.team6.project3.library.UpdateLibraryEntryRequest
 import com.cst438.team6.project3.title.TitleRepository
 import com.cst438.team6.project3.user.UserRepository
@@ -22,11 +23,23 @@ class LibraryService(
 ) {
     @Transactional(readOnly = true)
     fun findAllForUser(
-        authenticatedUserId: UUID
+        authenticatedUserId: UUID,
+        status: LibraryStatus? = null
     ): List<LibraryEntryResponse> {
-        return libraryEntryRepository
-            .findAllByUser_IdOrderByIdDesc(authenticatedUserId)
-            .map(LibraryEntryResponse::from)
+        // Return all of the user's entries when no filter is selected.
+        val entries = if (status == null) {
+            libraryEntryRepository.findAllByUser_IdOrderByIdDesc(
+                authenticatedUserId
+            )
+        } else {
+            // Filter by both the authenticated user and tracking status.
+            libraryEntryRepository.findAllByUser_IdAndStatusOrderByIdDesc(
+                authenticatedUserId,
+                status
+            )
+        }
+
+        return entries.map(LibraryEntryResponse::from)
     }
 
     // Keep the existing functionality for adding titles.

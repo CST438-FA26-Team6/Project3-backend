@@ -94,6 +94,113 @@ class LibraryControllerIntegrationTest {
 
     // Existing POST tests.
 
+    // New GET status-filter tests for Issue #18.
+
+    @Test
+    fun `filtering library returns only entries with selected status`() {
+        val watchingEntry = createSavedEntry()
+
+        val completedTitle = titleRepository.save(
+            Title(
+                title = "Death Note",
+                mediaType = MediaType.ANIME,
+                total = 37
+            )
+        )
+
+        libraryEntryRepository.save(
+            LibraryEntry(
+                user = user,
+                title = completedTitle,
+                status = LibraryStatus.COMPLETED,
+                progress = 37,
+                rating = 9
+            )
+        )
+
+        given()
+            .auth()
+            .oauth2(token)
+            .queryParam("status", "WATCHING")
+            .`when`()
+            .get("/api/library")
+            .then()
+            .statusCode(200)
+            .body("size()", equalTo(1))
+            .body("[0].id", equalTo(watchingEntry.id.toInt()))
+            .body("[0].status", equalTo("WATCHING"))
+            .body("[0].title", equalTo("Cowboy Bebop"))
+    }
+
+    @Test
+    fun `filtering library returns empty list when no entries match`() {
+        createSavedEntry()
+
+        given()
+            .auth()
+            .oauth2(token)
+            .queryParam("status", "COMPLETED")
+            .`when`()
+            .get("/api/library")
+            .then()
+            .statusCode(200)
+            .body("size()", equalTo(0))
+    }
+
+    @Test
+    fun `status filtering never returns another users entries`() {
+        val otherUser = userRepository.save(
+            User(
+                username = "another-user",
+                email = "another@example.com"
+            )
+        )
+
+        libraryEntryRepository.save(
+            LibraryEntry(
+                user = otherUser,
+                title = anime,
+                status = LibraryStatus.COMPLETED,
+                progress = 26,
+                rating = 10
+            )
+        )
+
+        given()
+            .auth()
+            .oauth2(token)
+            .queryParam("status", "COMPLETED")
+            .`when`()
+            .get("/api/library")
+            .then()
+            .statusCode(200)
+            .body("size()", equalTo(0))
+    }
+
+    @Test
+    fun `invalid library status filter returns bad request`() {
+        given()
+            .auth()
+            .oauth2(token)
+            .queryParam("status", "INVALID")
+            .`when`()
+            .get("/api/library")
+            .then()
+            .statusCode(400)
+    }
+
+    @Test
+    fun `status filtering requires authentication`() {
+        given()
+            .queryParam("status", "WATCHING")
+            .`when`()
+            .get("/api/library")
+            .then()
+            .statusCode(401)
+    }
+
+
+
     @Test
     fun `authenticated user gets only their library entries`() {
         val ownEntry = createSavedEntry()

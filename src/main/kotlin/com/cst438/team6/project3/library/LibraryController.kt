@@ -5,6 +5,7 @@ import com.cst438.team6.project3.service.LibraryService
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -24,9 +25,13 @@ class LibraryController(
 ) {
     @GetMapping
     fun getEntries(
-        @AuthenticationPrincipal jwt: Jwt
+        @AuthenticationPrincipal jwt: Jwt,
+        @RequestParam(required = false) status: LibraryStatus?
     ): List<LibraryEntryResponse> {
-        return libraryService.findAllForUser(getUserId(jwt))
+        return libraryService.findAllForUser(
+            getUserId(jwt),
+            status
+        )
     }
 
     @PostMapping
