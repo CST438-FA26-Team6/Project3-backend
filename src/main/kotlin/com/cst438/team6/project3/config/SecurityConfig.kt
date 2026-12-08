@@ -58,6 +58,10 @@ class SecurityConfig {
                         "/auth/**"
                     ).permitAll()
                     .requestMatchers(
+                        HttpMethod.POST,
+                        "/test/token"
+                    ).permitAll()
+                    .requestMatchers(
                         "/error",
                         "/actuator/health",
                         "/openapi.yaml",
