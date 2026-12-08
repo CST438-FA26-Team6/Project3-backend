@@ -131,6 +131,11 @@ API documentation is available at:
 - OpenAPI YAML: `http://localhost:8080/openapi.yaml`
 - Generated OpenAPI JSON: `http://localhost:8080/v3/api-docs`
 
+Deployed API documentation:
+
+- [Swagger UI](https://anime-manga-tracker-api.onrender.com/swagger-ui/index.html)
+- [OpenAPI JSON](https://anime-manga-tracker-api.onrender.com/v3/api-docs)
+
 The API uses port `8080`, and PostgreSQL uses port `5432`.
 
 To start the frontend in a second terminal, follow the
