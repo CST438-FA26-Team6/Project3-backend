@@ -17,7 +17,11 @@ import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.util.Optional
@@ -87,19 +91,50 @@ class LibraryServiceTest {
     @Test
     fun `find all returns the signed in users library entries`() {
         val entry = existingEntry()
+        val pageable = PageRequest.of(
+            0,
+            5,
+            Sort.by(Sort.Direction.DESC, "id")
+        )
         `when`(
             libraryEntryRepository
-                .findAllByUser_IdOrderByIdDesc(userId)
-        ).thenReturn(listOf(entry))
+                .findAllByUser_Id(userId, pageable)
+        ).thenReturn(PageImpl(listOf(entry), pageable, 1))
 
         val result = libraryService.findAllForUser(userId)
 
-        assertEquals(1, result.size)
-        assertEquals(entry.id, result.single().id)
-        assertEquals(anime.id, result.single().titleId)
-        assertEquals("Cowboy Bebop", result.single().title)
+        assertEquals(1, result.content.size)
+        assertEquals(entry.id, result.content.single().id)
+        assertEquals(anime.id, result.content.single().titleId)
+        assertEquals("Cowboy Bebop", result.content.single().title)
+        assertEquals(0, result.page)
+        assertEquals(5, result.size)
+        assertEquals(1, result.totalElements)
+        assertEquals(1, result.totalPages)
+        assertEquals(true, result.first)
+        assertEquals(true, result.last)
         verify(libraryEntryRepository)
-            .findAllByUser_IdOrderByIdDesc(userId)
+            .findAllByUser_Id(userId, pageable)
+    }
+
+    @Test
+    fun `find all rejects a negative page`() {
+        val exception = assertThrows<ResponseStatusException> {
+            libraryService.findAllForUser(userId, page = -1)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        verifyNoInteractions(libraryEntryRepository)
+    }
+
+    @Test
+    fun `find all rejects a size above the maximum`() {
+        val exception = assertThrows<ResponseStatusException> {
+            libraryService.findAllForUser(userId, size = 101)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        verifyNoInteractions(libraryEntryRepository)
     }
 
     @Test

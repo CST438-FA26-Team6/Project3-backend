@@ -126,10 +126,10 @@ class LibraryControllerIntegrationTest {
             .get("/api/library")
             .then()
             .statusCode(200)
-            .body("size()", equalTo(1))
-            .body("[0].id", equalTo(watchingEntry.id.toInt()))
-            .body("[0].status", equalTo("WATCHING"))
-            .body("[0].title", equalTo("Cowboy Bebop"))
+            .body("content.size()", equalTo(1))
+            .body("content[0].id", equalTo(watchingEntry.id.toInt()))
+            .body("content[0].status", equalTo("WATCHING"))
+            .body("content[0].title", equalTo("Cowboy Bebop"))
     }
 
     @Test
@@ -144,7 +144,7 @@ class LibraryControllerIntegrationTest {
             .get("/api/library")
             .then()
             .statusCode(200)
-            .body("size()", equalTo(0))
+            .body("content.size()", equalTo(0))
     }
 
     @Test
@@ -174,7 +174,7 @@ class LibraryControllerIntegrationTest {
             .get("/api/library")
             .then()
             .statusCode(200)
-            .body("size()", equalTo(0))
+            .body("content.size()", equalTo(0))
     }
 
     @Test
@@ -227,12 +227,89 @@ class LibraryControllerIntegrationTest {
             .get("/api/library")
             .then()
             .statusCode(200)
-            .body("size()", equalTo(1))
-            .body("[0].id", equalTo(ownEntry.id.toInt()))
-            .body("[0].titleId", equalTo(anime.id.toInt()))
-            .body("[0].title", equalTo("Cowboy Bebop"))
-            .body("[0].status", equalTo("WATCHING"))
-            .body("[0].progress", equalTo(3))
+            .body("content.size()", equalTo(1))
+            .body("content[0].id", equalTo(ownEntry.id.toInt()))
+            .body("content[0].titleId", equalTo(anime.id.toInt()))
+            .body("content[0].title", equalTo("Cowboy Bebop"))
+            .body("content[0].status", equalTo("WATCHING"))
+            .body("content[0].progress", equalTo(3))
+    }
+
+    @Test
+    fun `library entries are returned one requested page at a time`() {
+        createSavedEntry()
+
+        listOf("Death Note", "Fullmetal Alchemist").forEach { titleName ->
+            val title = titleRepository.save(
+                Title(
+                    title = titleName,
+                    mediaType = MediaType.ANIME,
+                    total = 37
+                )
+            )
+            libraryEntryRepository.save(
+                LibraryEntry(
+                    user = user,
+                    title = title,
+                    status = LibraryStatus.COMPLETED,
+                    progress = 37,
+                    rating = 9
+                )
+            )
+        }
+
+        given()
+            .auth()
+            .oauth2(token)
+            .queryParam("page", 0)
+            .queryParam("size", 2)
+            .`when`()
+            .get("/api/library")
+            .then()
+            .statusCode(200)
+            .body("content.size()", equalTo(2))
+            .body("content[0].title", equalTo("Fullmetal Alchemist"))
+            .body("page", equalTo(0))
+            .body("size", equalTo(2))
+            .body("totalElements", equalTo(3))
+            .body("totalPages", equalTo(2))
+            .body("first", equalTo(true))
+            .body("last", equalTo(false))
+
+        given()
+            .auth()
+            .oauth2(token)
+            .queryParam("page", 1)
+            .queryParam("size", 2)
+            .`when`()
+            .get("/api/library")
+            .then()
+            .statusCode(200)
+            .body("content.size()", equalTo(1))
+            .body("content[0].title", equalTo("Cowboy Bebop"))
+            .body("page", equalTo(1))
+            .body("last", equalTo(true))
+    }
+
+    @Test
+    fun `invalid pagination parameters return bad request`() {
+        given()
+            .auth()
+            .oauth2(token)
+            .queryParam("page", -1)
+            .`when`()
+            .get("/api/library")
+            .then()
+            .statusCode(400)
+
+        given()
+            .auth()
+            .oauth2(token)
+            .queryParam("size", 101)
+            .`when`()
+            .get("/api/library")
+            .then()
+            .statusCode(400)
     }
 
     @Test
@@ -244,7 +321,7 @@ class LibraryControllerIntegrationTest {
             .get("/api/library")
             .then()
             .statusCode(200)
-            .body("size()", equalTo(0))
+            .body("content.size()", equalTo(0))
     }
 
     @Test

@@ -26,11 +26,15 @@ class LibraryController(
     @GetMapping
     fun getEntries(
         @AuthenticationPrincipal jwt: Jwt,
-        @RequestParam(required = false) status: LibraryStatus?
-    ): List<LibraryEntryResponse> {
+        @RequestParam(required = false) status: LibraryStatus?,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "5") size: Int
+    ): PaginatedLibraryResponse {
         return libraryService.findAllForUser(
             getUserId(jwt),
-            status
+            status,
+            page,
+            size
         )
     }
 
