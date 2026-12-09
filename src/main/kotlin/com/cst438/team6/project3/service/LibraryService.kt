@@ -6,9 +6,12 @@ import com.cst438.team6.project3.library.LibraryEntry
 import com.cst438.team6.project3.library.LibraryEntryRepository
 import com.cst438.team6.project3.library.LibraryEntryResponse
 import com.cst438.team6.project3.library.LibraryStatus
+import com.cst438.team6.project3.library.PaginatedLibraryResponse
 import com.cst438.team6.project3.library.UpdateLibraryEntryRequest
 import com.cst438.team6.project3.title.TitleRepository
 import com.cst438.team6.project3.user.UserRepository
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -24,22 +27,51 @@ class LibraryService(
     @Transactional(readOnly = true)
     fun findAllForUser(
         authenticatedUserId: UUID,
-        status: LibraryStatus? = null
-    ): List<LibraryEntryResponse> {
-        // Return all of the user's entries when no filter is selected.
-        val entries = if (status == null) {
-            libraryEntryRepository.findAllByUser_IdOrderByIdDesc(
-                authenticatedUserId
+        status: LibraryStatus? = null,
+        page: Int = 0,
+        size: Int = 5
+    ): PaginatedLibraryResponse {
+        if (page < 0) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Page must be zero or greater."
             )
-        } else {
-            // Filter by both the authenticated user and tracking status.
-            libraryEntryRepository.findAllByUser_IdAndStatusOrderByIdDesc(
-                authenticatedUserId,
-                status
+        }
+        if (size !in 1..100) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Size must be between 1 and 100."
             )
         }
 
-        return entries.map(LibraryEntryResponse::from)
+        val pageable = PageRequest.of(
+            page,
+            size,
+            Sort.by(Sort.Direction.DESC, "id")
+        )
+
+        val entries = if (status == null) {
+            libraryEntryRepository.findAllByUser_Id(
+                authenticatedUserId,
+                pageable
+            )
+        } else {
+            libraryEntryRepository.findAllByUser_IdAndStatus(
+                authenticatedUserId,
+                status,
+                pageable
+            )
+        }
+
+        return PaginatedLibraryResponse(
+            content = entries.content.map(LibraryEntryResponse::from),
+            page = entries.number,
+            size = entries.size,
+            totalElements = entries.totalElements,
+            totalPages = entries.totalPages,
+            first = entries.isFirst,
+            last = entries.isLast
+        )
     }
 
     // Keep the existing functionality for adding titles.
