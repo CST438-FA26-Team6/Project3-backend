@@ -39,7 +39,7 @@ dependencies {
 	testImplementation("org.testcontainers:testcontainers-junit-jupiter:2.0.5")
 	testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
 	testImplementation("io.rest-assured:rest-assured:7.0.0")
-	testImplementation("io.rest-assured:json-path-gpath:7.0.0")
+	testImplementation("io.rest-assured:json-path-gpath:7.0.1")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
